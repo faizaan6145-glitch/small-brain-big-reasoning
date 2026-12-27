@@ -1,0 +1,7 @@
+weights*/
+runs/
+out*/
+__pycache__/
+*.safetensors
+kaggle.json
+.env
