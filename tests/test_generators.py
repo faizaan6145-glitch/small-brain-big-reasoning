@@ -182,8 +182,9 @@ def test_solve_reads_odd_outputs():
     from solve import extract_answer as ex, vote
     assert ex("ANSWER: \x1c") == "" and ex("") == "" and ex("no line") == ""
     assert ex("ANSWER: 3\nANSWER: **7**") == "**7**"
-    assert vote(["ANSWER: 5", "ANSWER: 6", "ANSWER: 6."]) == "6"
-    assert vote(["ANSWER: 5", "ANSWER: 6"]) == "5" and vote(["", ""]) == ""
+    assert vote(["ANSWER: 5", "ANSWER: 6", "ANSWER: 6."]) == ("6", 2 / 3)
+    assert vote(["ANSWER: 5", "ANSWER: 6"])[0] == "5" and vote(["", ""]) == ("", 0.0)
+    assert vote(["ANSWER: 5", "", "ANSWER: 6"], [1, 1, 3]) == ("6", 0.6)
 
 
 def test_wrong_steps_are_caught():

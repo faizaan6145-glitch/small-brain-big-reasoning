@@ -14,8 +14,11 @@
 # * No solvers, parsers, tools or internet at inference — the model must produce the answer.
 # * Answers must be a single line of <= 64 characters (see `validate.py`).
 
-# Method: vLLM generates one greedy answer per puzzle, then sampled answers, and the most common answer wins.
-# If vLLM is missing or fails to start, the kit's transformers loop runs instead (greedy only).
+# Method ("two minds"): the same weights answer in two modes, with the LoRA adapter (trained) and without it
+# (untrained). The trained mode answers every puzzle several times. If its answers agree, we keep the majority. If they
+# do not, the puzzle is probably unfamiliar, so the untrained mode answers too and all votes are counted together.
+# Only the model's own answers decide this; no code looks at the puzzle. The unmerged adapter counts in the 2.0B limit.
+# If vLLM fails to start, the kit's transformers loop runs instead (trained mode, greedy only).
 
 # %%
 import csv, glob, hashlib, json, os, platform, re, struct, time
@@ -33,7 +36,10 @@ OUTPUT = "/kaggle/working/predictions.csv"
 MAX_NEW_TOKENS = 1024                            # tokens beyond 1,024 are never read by the scorer
 BATCH = 48                                       # halved automatically on CUDA out-of-memory
 TIME_LIMIT_S = 95 * 60                           # stop starting new batches after this (limit 120 min); files are still written
-VOTES = int(os.environ.get("SOLVE_VOTES", 9))    # answers per puzzle: 1 greedy + sampled ones (vLLM only)
+TRAINED_VOTES = int(os.environ.get("SOLVE_TRAINED_VOTES", 5))  # answers per puzzle in trained mode: 1 greedy + sampled
+BASE_VOTES = int(os.environ.get("SOLVE_BASE_VOTES", 5))        # answers in untrained mode, only for wavering puzzles
+AGREE = float(os.environ.get("SOLVE_AGREE", 0.8))  # share of trained answers that must match to skip the untrained mode
+BASE_WEIGHT = float(os.environ.get("SOLVE_BASE_WEIGHT", 1.0))  # weight of one untrained vote against one trained vote
 CHUNK = 250                                      # puzzles per vLLM call; the clock is checked between calls
 TEMPERATURE, TOP_P = 0.7, 0.95
 REPLICAS = None                                  # None = one model copy per visible GPU
@@ -88,7 +94,7 @@ def n_params_on_disk():
     """Unique parameters in the weight files. A tied output layer saved as a copy is the same tensor: count once."""
     tied = json.load(open(os.path.join(BASE_MODEL, "config.json"))).get("tie_word_embeddings", False)
     n = 0
-    for p in glob.glob(os.path.join(BASE_MODEL, "*.safetensors")):
+    for p in glob.glob(os.path.join(BASE_MODEL, "*.safetensors")) + glob.glob(os.path.join(ADAPTER or "-", "*.safetensors")):
         with open(p, "rb") as f:
             head = json.loads(f.read(struct.unpack("<Q", f.read(8))[0]))
         for k, v in head.items():
@@ -169,15 +175,23 @@ def run_shard(k, tok, model, rows, order, answers, gens, t0):
     return n_tok
 
 
-def vote(texts):
-    """Most common answer among the generations; the greedy one (first) breaks ties."""
+def answer_key(a):
+    """Answers that differ only in case or outer punctuation count as the same vote."""
+    return re.sub(r"[\s*`\"'.]+$|^[\s*`\"']+", "", a).lower()
+
+
+def vote(texts, weights=None):
+    """(answer with the most votes, its share of all votes). Unanswered tries count against the share."""
     ans = [extract_answer(x) for x in texts]
-    key = [re.sub(r"[\s*`\"'.]+$|^[\s*`\"']+", "", a).lower() for a in ans]
-    count = Counter(k for k in key if k)
-    if not count:
-        return ""
-    best = max(count.values())
-    return next(a for a, k in zip(ans, key) if k and count[k] == best)
+    weights = weights or [1.0] * len(texts)
+    total = Counter()
+    for a, w in zip(ans, weights):
+        if answer_key(a):
+            total[answer_key(a)] += w
+    if not total:
+        return "", 0.0
+    best = max(total.values())
+    return next(a for a in ans if answer_key(a) and total[answer_key(a)] == best), best / sum(weights)
 
 
 def write_outputs(output_path, rows, answers, gens, info, t0):
@@ -207,14 +221,14 @@ def write_outputs(output_path, rows, answers, gens, info, t0):
 
 def load_vllm():
     """Returns the vLLM engine, or None to use the transformers loop."""
-    if ADAPTER or os.environ.get("SOLVE_BACKEND") == "transformers":
+    if os.environ.get("SOLVE_BACKEND") == "transformers":
         return None
     for eager in (False, True):  # the second try skips compilation, which needs a C compiler
         try:
             from vllm import LLM
             old_gpu = torch.cuda.get_device_capability(0)[0] < 8  # e.g. T4: no bfloat16
             return LLM(BASE_MODEL, dtype="float16" if old_gpu else "auto", max_model_len=2560, max_num_seqs=128, seed=0,
-                       enforce_eager=eager,
+                       enforce_eager=eager, enable_lora=bool(ADAPTER), max_lora_rank=64,
                        gpu_memory_utilization=float(os.environ.get("SOLVE_GPU_MEM", 0.85)))
         except Exception as e:
             print(f"vLLM failed (no-compile mode: {eager}): {type(e).__name__}: {e}", flush=True)
@@ -224,22 +238,52 @@ def load_vllm():
 
 def solve_vllm(llm, rows, output_path, t0, info):
     from vllm import SamplingParams
+    from vllm.lora.request import LoRARequest
     tok = AutoTokenizer.from_pretrained(BASE_MODEL)
-    prompts = [prompt(tok, r["question"]) for r in rows]
-    gens = {}
-    for v in range(VOTES):
-        for b in range(0, len(rows), CHUNK):
+    prompts = {r["id"]: prompt(tok, r["question"]) for r in rows}
+    trained, base = {r["id"]: [] for r in rows}, {r["id"]: [] for r in rows}
+    lora = LoRARequest("trained", 1, ADAPTER) if ADAPTER else None
+
+    def one_pass(ids, v, store, lora_request):
+        """One more answer for every id. Returns False when the time is up."""
+        for b in range(0, len(ids), CHUNK):
             if time.time() - t0 > TIME_LIMIT_S:
                 print("time limit reached")
-                break
+                return False
             sp = SamplingParams(temperature=TEMPERATURE if v else 0.0, top_p=TOP_P if v else 1.0, seed=v,
                                 max_tokens=MAX_NEW_TOKENS)
-            for r, o in zip(rows[b:b + CHUNK], llm.generate(prompts[b:b + CHUNK], sp, use_tqdm=False)):
-                gens.setdefault(r["id"], []).append(
-                    {"id": r["id"], "sample": v, "n_tokens": len(o.outputs[0].token_ids), "text": o.outputs[0].text})
-        # files are complete and valid after every pass
-        answers = {k: vote([g["text"] for g in gs]) for k, gs in gens.items()}
-        write_outputs(output_path, rows, answers, gens, {**info, "votes": v + 1, "backend": "vllm"}, t0)
+            part = ids[b:b + CHUNK]
+            for i, o in zip(part, llm.generate([prompts[i] for i in part], sp, use_tqdm=False, lora_request=lora_request)):
+                store[i].append({"id": i, "n_tokens": len(o.outputs[0].token_ids), "text": o.outputs[0].text,
+                                 "mode": "trained" if lora_request else "base"})
+        return True
+
+    def save():  # the files are complete and valid after every pass
+        answers, gens = {}, {}
+        for i in trained:
+            gs = trained[i] + base[i]
+            if gs:
+                answers[i], _ = vote([g["text"] for g in gs], [1.0] * len(trained[i]) + [BASE_WEIGHT] * len(base[i]))
+                gens[i] = [{"id": i, "sample": n, **{k: v for k, v in g.items() if k != "id"}} for n, g in enumerate(gs)]
+        write_outputs(output_path, rows, answers, gens, {**info, "backend": "vllm", "trained_votes": TRAINED_VOTES,
+                      "base_votes": BASE_VOTES, "agree": AGREE, "base_weight": BASE_WEIGHT,
+                      "n_sent_to_base_mode": sum(1 for g in base.values() if g)}, t0)
+
+    ids = [r["id"] for r in rows]
+    for v in range(TRAINED_VOTES):
+        ok = one_pass(ids, v, trained, lora)
+        save()
+        if not ok:
+            return
+    if not lora:
+        return
+    unsure = [i for i in ids if vote([g["text"] for g in trained[i]])[1] < AGREE]
+    print(f"{len(unsure)} of {len(ids)} puzzles go to the untrained mode")
+    for v in range(BASE_VOTES if unsure else 0):
+        ok = one_pass(unsure, v, base, None)
+        save()
+        if not ok:
+            return
 
 
 def solve(input_path, output_path=OUTPUT):
