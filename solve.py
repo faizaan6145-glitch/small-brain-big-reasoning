@@ -14,8 +14,11 @@
 # * No solvers, parsers, tools or internet at inference — the model must produce the answer.
 # * Answers must be a single line of <= 64 characters (see `validate.py`).
 
+# Method: vLLM generates one greedy answer per puzzle, then sampled answers, and the most common answer wins.
+# If vLLM is missing or fails to start, the kit's transformers loop runs instead (greedy only).
+
 # %%
-import csv, glob, hashlib, json, os, platform, re, time
+import csv, glob, hashlib, json, os, platform, re, struct, time
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 import torch
@@ -27,7 +30,10 @@ ADAPTER = "/kaggle/input/YOUR-ADAPTER"           # set to None for zero-shot
 OUTPUT = "/kaggle/working/predictions.csv"
 MAX_NEW_TOKENS = 1024                            # tokens beyond 1,024 are never read by the scorer
 BATCH = 48                                       # halved automatically on CUDA out-of-memory
-TIME_LIMIT_S = 110 * 60                          # stop starting new batches after this (limit 120 min); files are still written
+TIME_LIMIT_S = 95 * 60                           # stop starting new batches after this (limit 120 min); files are still written
+VOTES = int(os.environ.get("SOLVE_VOTES", 9))    # answers per puzzle: 1 greedy + sampled ones (vLLM only)
+CHUNK = 250                                      # puzzles per vLLM call; the clock is checked between calls
+TEMPERATURE, TOP_P = 0.7, 0.95
 REPLICAS = None                                  # None = one model copy per visible GPU
 LOOP_REPEATS = 4                                 # stop a sequence once one reasoning line repeats this often (0 = off)
 SYSTEM = ("You are an expert at logic and aptitude puzzles. Solve the puzzle step by step, "
@@ -74,6 +80,22 @@ def load_model(device=0):
         from peft import PeftModel
         model = PeftModel.from_pretrained(model, ADAPTER).merge_and_unload()
     return tok, model.eval()
+
+
+def n_params_on_disk():
+    """Unique parameters in the weight files. A tied output layer saved as a copy is the same tensor: count once."""
+    tied = json.load(open(os.path.join(BASE_MODEL, "config.json"))).get("tie_word_embeddings", False)
+    n = 0
+    for p in glob.glob(os.path.join(BASE_MODEL, "*.safetensors")):
+        with open(p, "rb") as f:
+            head = json.loads(f.read(struct.unpack("<Q", f.read(8))[0]))
+        for k, v in head.items():
+            if k != "__metadata__" and not (tied and k == "lm_head.weight"):
+                size = 1
+                for d in v["shape"]:
+                    size *= d
+                n += size
+    return n
 
 
 def n_params(model):
@@ -145,9 +167,86 @@ def run_shard(k, tok, model, rows, order, answers, gens, t0):
     return n_tok
 
 
+def vote(texts):
+    """Most common answer among the generations; the greedy one (first) breaks ties."""
+    ans = [extract_answer(x) for x in texts]
+    key = [re.sub(r"[\s*`\"'.]+$|^[\s*`\"']+", "", a).lower() for a in ans]
+    count = Counter(k for k in key if k)
+    if not count:
+        return ""
+    best = max(count.values())
+    return next(a for a, k in zip(ans, key) if k and count[k] == best)
+
+
+def write_outputs(output_path, rows, answers, gens, info, t0):
+    out = os.path.dirname(os.path.abspath(output_path))
+    os.makedirs(out, exist_ok=True)
+    with open(output_path, "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(["id", "answer"])
+        for r in rows:
+            w.writerow([r["id"], answers.get(r["id"], "")])
+    # One line per generation call: {id, sample, n_tokens, text}. Several samples per puzzle (voting) -> sample 0, 1, ...
+    with open(os.path.join(out, "generations.jsonl"), "w", encoding="utf-8") as f:
+        for r in rows:
+            for g in gens.get(r["id"], []):
+                f.write(json.dumps(g, ensure_ascii=False) + "\n")
+    n_tok = sum(g["n_tokens"] for gs in gens.values() for g in gs)
+    info = {"base_model": BASE_MODEL, "adapter": ADAPTER, "n_puzzles": len(rows), "n_answered": len(gens),
+            "mean_generated_tokens": n_tok / max(1, len(rows)),
+            "gpus": [torch.cuda.get_device_name(k) for k in range(torch.cuda.device_count())],
+            "torch": torch.__version__, "transformers": transformers.__version__, "python": platform.python_version(),
+            "wall_seconds": round(time.time() - t0, 1), **info}
+    with open(os.path.join(out, "run_info.json"), "w") as f:
+        json.dump(info, f, indent=1)
+    print(f"wrote {output_path}: {sum(1 for a in answers.values() if a)}/{len(rows)} non-empty answers, "
+          f"mean {n_tok / max(1, len(rows)):.0f} generated tokens/puzzle, total {time.time() - t0:.0f}s", flush=True)
+
+
+def load_vllm():
+    """Returns the vLLM engine, or None to use the transformers loop."""
+    if ADAPTER or os.environ.get("SOLVE_BACKEND") == "transformers":
+        return None
+    try:
+        from vllm import LLM
+        old_gpu = torch.cuda.get_device_capability(0)[0] < 8  # e.g. T4: no bfloat16
+        return LLM(BASE_MODEL, dtype="float16" if old_gpu else "auto", max_model_len=2560, seed=0,
+                   gpu_memory_utilization=float(os.environ.get("SOLVE_GPU_MEM", 0.85)))
+    except Exception as e:
+        print(f"vLLM not used ({type(e).__name__}: {e}); falling back to transformers")
+        return None
+
+
+def solve_vllm(llm, rows, output_path, t0, info):
+    from vllm import SamplingParams
+    tok = AutoTokenizer.from_pretrained(BASE_MODEL)
+    prompts = [prompt(tok, r["question"]) for r in rows]
+    gens = {}
+    for v in range(VOTES):
+        for b in range(0, len(rows), CHUNK):
+            if time.time() - t0 > TIME_LIMIT_S:
+                print("time limit reached")
+                break
+            sp = SamplingParams(temperature=TEMPERATURE if v else 0.0, top_p=TOP_P if v else 1.0, seed=v,
+                                max_tokens=MAX_NEW_TOKENS)
+            for r, o in zip(rows[b:b + CHUNK], llm.generate(prompts[b:b + CHUNK], sp, use_tqdm=False)):
+                gens.setdefault(r["id"], []).append(
+                    {"id": r["id"], "sample": v, "n_tokens": len(o.outputs[0].token_ids), "text": o.outputs[0].text})
+        # files are complete and valid after every pass
+        answers = {k: vote([g["text"] for g in gs]) for k, gs in gens.items()}
+        write_outputs(output_path, rows, answers, gens, {**info, "votes": v + 1, "backend": "vllm"}, t0)
+
+
 def solve(input_path, output_path=OUTPUT):
     t0 = time.time()
-    rows = [json.loads(l) for l in open(input_path) if l.strip()]
+    rows = [json.loads(l) for l in open(input_path, encoding="utf-8") if l.strip()]
+    info = {"weight_sha256": weight_hashes()}
+    llm = load_vllm()
+    if llm is not None:
+        info["n_params"] = n_params_on_disk()
+        print(f"parameters: {info['n_params']:,} (limit 2,000,000,000)")
+        solve_vllm(llm, rows, output_path, t0, info)
+        return output_path
     n_gpu = torch.cuda.device_count()
     reps = REPLICAS or max(1, n_gpu)
     models = [load_model(k % n_gpu) for k in range(reps)]  # own tokenizer per replica (thread safety)
@@ -156,29 +255,11 @@ def solve(input_path, output_path=OUTPUT):
     answers, gens = {}, {}
     with ThreadPoolExecutor(reps) as ex:  # generate() releases the GIL inside CUDA kernels
         futs = [ex.submit(run_shard, k, *models[k], rows, order[k::reps], answers, gens, t0) for k in range(reps)]
-        n_tok = sum(f.result() for f in futs)
-    os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
-    with open(output_path, "w", newline="") as f:
-        w = csv.writer(f)
-        w.writerow(["id", "answer"])
-        for r in rows:
-            w.writerow([r["id"], answers.get(r["id"], "")])
-    # One line per generation call: {id, sample, n_tokens, text}. Several samples per puzzle (voting) -> sample 0, 1, ...
-    with open(os.path.join(os.path.dirname(os.path.abspath(output_path)), "generations.jsonl"), "w") as f:
-        for r in rows:
-            if r["id"] in gens:
-                f.write(json.dumps(gens[r["id"]], ensure_ascii=False) + "\n")
-    info = {"n_params": n_params(models[0][1]), "base_model": BASE_MODEL, "adapter": ADAPTER,
-            "weight_sha256": weight_hashes(), "n_puzzles": len(rows), "n_answered": len(gens),
-            "mean_generated_tokens": n_tok / max(1, len(rows)), "replicas": reps,
-            "gpus": [torch.cuda.get_device_name(k) for k in range(n_gpu)],
-            "torch": torch.__version__, "transformers": transformers.__version__, "python": platform.python_version(),
-            "wall_seconds": round(time.time() - t0, 1)}
-    with open(os.path.join(os.path.dirname(os.path.abspath(output_path)), "run_info.json"), "w") as f:
-        json.dump(info, f, indent=1)
+        for f in futs:
+            f.result()
+    info["n_params"] = n_params(models[0][1])
     print(f"parameters: {info['n_params']:,} (limit 2,000,000,000)")
-    print(f"wrote {output_path}: {sum(1 for a in answers.values() if a)}/{len(rows)} non-empty answers, "
-          f"mean {n_tok / len(rows):.0f} generated tokens/puzzle, total {time.time() - t0:.0f}s")
+    write_outputs(output_path, rows, answers, {k: [g] for k, g in gens.items()}, {**info, "votes": 1, "backend": "transformers"}, t0)
     return output_path
 
 
@@ -193,18 +274,22 @@ def find_input():
     raise FileNotFoundError("no test_inputs.jsonl or dev_unlabeled.jsonl under /kaggle/input — attach the data")
 
 
-import argparse
+def main():
+    global BASE_MODEL, ADAPTER, OUTPUT
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--input")
+    ap.add_argument("--output-dir")
+    ap.add_argument("--weights-dir")
+    args, _ = ap.parse_known_args()  # parse_known_args: also works inside Jupyter
+    if args.weights_dir:
+        BASE_MODEL = os.path.join(args.weights_dir, "base")
+        ad = os.path.join(args.weights_dir, "adapter")
+        ADAPTER = ad if os.path.isdir(ad) else None
+    if args.output_dir:
+        OUTPUT = os.path.join(args.output_dir, "predictions.csv")
+    print(solve(args.input or os.environ.get("SOLVE_INPUT") or find_input(), OUTPUT))
 
-_ap = argparse.ArgumentParser()
-_ap.add_argument("--input")
-_ap.add_argument("--output-dir")
-_ap.add_argument("--weights-dir")
-_args, _ = _ap.parse_known_args()  # parse_known_args: also works inside Jupyter
-if _args.weights_dir:
-    BASE_MODEL = os.path.join(_args.weights_dir, "base")
-    _ad = os.path.join(_args.weights_dir, "adapter")
-    ADAPTER = _ad if os.path.isdir(_ad) else None
-if _args.output_dir:
-    OUTPUT = os.path.join(_args.output_dir, "predictions.csv")
-INPUT = _args.input or os.environ.get("SOLVE_INPUT") or find_input()
-print(solve(INPUT, OUTPUT))
+
+if __name__ == "__main__":  # needed: vLLM starts worker processes that import this file
+    main()

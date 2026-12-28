@@ -1,6 +1,8 @@
 """LoRA SFT baseline on the gold step-by-step solutions (loss on assistant tokens only).
 
-python train_sft.py --model Qwen/Qwen3-1.7B --train train.jsonl --out runs/sft --n 8000 [--epochs 1]
+python train_sft.py --model Qwen/Qwen3-1.7B --train data/train.jsonl data/gen_train.jsonl --out runs/sft
+
+Trains on every row of every --train file. Re-running the same command continues from the last checkpoint.
 
 Uses plain transformers + peft (no extra deps), fp16 by default.
 Saves the adapter to <out>/adapter, timing/loss to <out>/train_metrics.json and the training logs required
@@ -96,14 +98,17 @@ class ListDS(torch.utils.data.Dataset):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", required=True)
-    ap.add_argument("--train", required=True)
+    ap.add_argument("--train", required=True, nargs="+")
     ap.add_argument("--out", required=True)
-    ap.add_argument("--n", type=int, default=8000)
+    ap.add_argument("--n", type=int, default=0, help="use only this many rows (0 = all)")
     ap.add_argument("--epochs", type=float, default=1.0)
     ap.add_argument("--lr", type=float, default=2e-4)
     ap.add_argument("--rank", type=int, default=16)
     ap.add_argument("--max-len", type=int, default=1536)
     ap.add_argument("--micro-bs", type=int, default=8)
+    ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--max-steps", type=int, default=-1, help="stop early (speed test)")
+    ap.add_argument("--save-steps", type=int, default=250)
     ap.add_argument("--grad-accum", type=int, default=2)
     ap.add_argument("--bf16", action="store_true", help="use bf16 instead of fp16 (only on GPUs that support it)")
     args = ap.parse_args()
@@ -114,9 +119,10 @@ def main():
     if tok.pad_token is None:
         tok.pad_token = tok.eos_token
 
-    rows = [json.loads(l) for l in open(args.train)]
-    random.Random(0).shuffle(rows)
-    rows = rows[: args.n]
+    rng = random.Random(args.seed)
+    rows = [json.loads(l) for p in args.train for l in open(p, encoding="utf-8")]
+    rng.shuffle(rows)
+    rows = rows[: args.n or None]
 
     def encode(r):
         p_ids = tok(build_prompt(tok, r["question"]), add_special_tokens=False)["input_ids"]
@@ -126,6 +132,16 @@ def main():
         return {"input_ids": ids, "labels": labels, "length": len(ids)}
 
     enc = [encode(r) for r in rows]
+    # Batches of similar length: sort inside blocks of 50 batches, then shuffle the batches. The order is fixed here
+    # (the sampler is sequential), so a resumed run sees exactly the same batches.
+    bs, batches = args.micro_bs, []
+    for i in range(0, len(enc), bs * 50):
+        block = sorted(enc[i:i + bs * 50], key=lambda e: e["length"])
+        batches += [block[j:j + bs] for j in range(0, len(block), bs)]
+    last = [b for b in batches if len(b) < bs]  # the one incomplete batch, if any, goes last
+    batches = [b for b in batches if len(b) == bs]
+    rng.shuffle(batches)
+    enc = [e for b in batches + last for e in b]
     lens = [e["length"] for e in enc]
     seq_stats = dict(mean=sum(lens) / len(lens), max=max(lens),
                      truncated=sum(l >= args.max_len for l in lens), total_tokens=sum(lens))
@@ -159,14 +175,34 @@ def main():
             p.data = p.data.float()  # fp32 master weights for LoRA params
     model.print_trainable_parameters()
 
+    class SFTTrainer(Trainer):
+        def _get_train_sampler(self, *a, **k):
+            return torch.utils.data.SequentialSampler(self.train_dataset)
+
+        def compute_loss(self, model, inputs, return_outputs=False, num_items_in_batch=None):
+            """Same loss as the default, but vocabulary scores are only computed for answer tokens (saves GPU memory)."""
+            base = self.accelerator.unwrap_model(model).get_base_model()
+            with torch.autocast("cuda", dtype=dtype):
+                hidden = base.model(input_ids=inputs["input_ids"], attention_mask=inputs["attention_mask"], use_cache=False)[0]
+                target = inputs["labels"][:, 1:]
+                keep = target != -100
+                logits = base.lm_head(hidden[:, :-1][keep])
+            loss = torch.nn.functional.cross_entropy(logits.float(), target[keep], reduction="sum")
+            loss = loss / (num_items_in_batch if num_items_in_batch is not None else keep.sum())
+            return (loss, None) if return_outputs else loss
+
     targs = TrainingArguments(
         output_dir=os.path.join(args.out, "ckpt"), per_device_train_batch_size=args.micro_bs,
         gradient_accumulation_steps=args.grad_accum, learning_rate=args.lr, num_train_epochs=args.epochs,
-        lr_scheduler_type="cosine", logging_steps=25, save_strategy="no", **warmup,
+        lr_scheduler_type="cosine", logging_steps=25, save_strategy="steps",
+        save_steps=args.save_steps, save_total_limit=3, max_steps=args.max_steps, seed=args.seed, **warmup,
         fp16=not args.bf16, bf16=args.bf16, report_to=[], remove_unused_columns=False, dataloader_num_workers=0)
     t0 = time.time()
-    trainer = Trainer(model=model, args=targs, train_dataset=ListDS(enc), data_collator=collate)
-    out = trainer.train()
+    trainer = SFTTrainer(model=model, args=targs, train_dataset=ListDS(enc), data_collator=collate)
+    from transformers.trainer_utils import get_last_checkpoint
+    ckpt = get_last_checkpoint(targs.output_dir) if os.path.isdir(targs.output_dir) else None
+    print("resuming from", ckpt) if ckpt else print("starting from step 0")
+    out = trainer.train(resume_from_checkpoint=ckpt)
     secs = time.time() - t0
     model.save_pretrained(os.path.join(args.out, "adapter"))
     tok.save_pretrained(os.path.join(args.out, "adapter"))
