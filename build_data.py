@@ -32,8 +32,8 @@ def sample(fn, rng, n, seen):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--per-new", type=int, default=450)
-    ap.add_argument("--per-harder", type=int, default=600)
+    ap.add_argument("--per-new", type=int, default=700)
+    ap.add_argument("--per-harder", type=int, default=900)
     ap.add_argument("--per-test", type=int, default=25)
     args = ap.parse_args()
 

@@ -171,7 +171,7 @@ def test_training_never_contains_heldout():
     if not (p / "gen_train.jsonl").exists():
         return
     rd = lambda f: [json.loads(l) for l in open(p / f, encoding="utf-8")]
-    train, test = rd("gen_train.jsonl"), rd("local_test.jsonl")
+    train, test = rd("gen_train.jsonl") + rd("self_solutions.jsonl"), rd("local_test.jsonl")
     assert not {r["family"] for r in train} & set(heldout.FAMILIES)
     assert not {r["question"] for r in train + rd("train.jsonl")} & {r["question"] for r in test}
 
@@ -184,3 +184,11 @@ def test_solve_reads_odd_outputs():
     assert ex("ANSWER: 3\nANSWER: **7**") == "**7**"
     assert vote(["ANSWER: 5", "ANSWER: 6", "ANSWER: 6."]) == "6"
     assert vote(["ANSWER: 5", "ANSWER: 6"]) == "5" and vote(["", ""]) == ""
+
+
+def test_wrong_steps_are_caught():
+    from self_solve import steps_ok
+    a = "\nANSWER: 1"
+    assert steps_ok("3 + 4 = 7, 1 + 2 + 3 = 6, 7 / 2 = 3.5, 06:30 + 28 min = 06:58" + a)
+    assert not steps_ok("3 + 4 = 8" + a) and not steps_ok("06:30 + 28 min = 07:08" + a) and not steps_ok("3 x 4 = 11" + a)
+    assert not steps_ok("no answer line")

@@ -7,9 +7,30 @@ The kept text is the model's own reasoning, so training on it teaches answers wi
 import argparse
 import json
 import random
+import re
 import time
 
 from evaluate import normalize_answer
+
+SUM = re.compile(r"(?<![\d.)/^=*x×+\-−÷] )(?<![\d.,:/^)])(-?\d+(?:\.\d+)?) *([-+*x×−÷/]) *(-?\d+(?:\.\d+)?) *= *(-?\d+(?:\.\d+)?)(?![\d.,:/%]*[\d/%])")
+CLOCK = re.compile(r"(\d\d):(\d\d) *\+ *(\d+) *min\w* *= *\**(\d\d):(\d\d)")
+
+
+def steps_ok(text):
+    """False when a simple 'a + b = c' or 'HH:MM + n min = HH:MM' step in the text is wrong, or ANSWER is not written once."""
+    text = text.replace("$", "").replace("\\times", "x").replace("**", "")
+    for a, op, b, c in SUM.findall(text):
+        a, b, c = float(a), float(b), float(c)
+        if op in "÷/" and b == 0:
+            return False
+        v = a + b if op == "+" else a - b if op in "-−" else a / b if op in "÷/" else a * b
+        if abs(v - c) > 0.011 * max(1, abs(v) if op in "÷/" else 1):
+            return False
+    for h, m, n, h2, m2 in CLOCK.findall(text):
+        if (int(h) * 60 + int(m) + int(n) - int(h2) * 60 - int(m2)) % 1440:
+            return False
+    return text.count("ANSWER") == 1
+
 
 if __name__ == "__main__":
     from solve import extract_answer, prompt  # first: it sets the vLLM environment switches
@@ -44,7 +65,8 @@ if __name__ == "__main__":
             for r, o in zip(part, outs):
                 gold = normalize_answer(r["answer"], r["answer_type"])
                 ok = [c for c in o.outputs if c.finish_reason == "stop"
-                      and normalize_answer(extract_answer(c.text), r["answer_type"]) == gold]
+                      and normalize_answer(extract_answer(c.text), r["answer_type"]) == gold
+                      and steps_ok(c.text)]
                 if ok:
                     c = min(ok, key=lambda c: len(c.token_ids))
                     kept += 1
