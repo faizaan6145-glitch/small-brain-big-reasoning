@@ -15,6 +15,9 @@ import random
 import sys
 import time
 
+# The model sits on one GPU; with two visible, Trainer wraps it in DataParallel and runs out of memory.
+os.environ.setdefault("CUDA_VISIBLE_DEVICES", "0")
+
 import torch
 import transformers
 from peft import LoraConfig, get_peft_model
