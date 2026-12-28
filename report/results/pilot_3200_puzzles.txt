@@ -1,0 +1,34 @@
+parameters: 1,720,574,976 (limit 2,000,000,000)
+wrote out/pilot/predictions.csv: 520/600 non-empty answers, mean 287 generated tokens/puzzle, total 291s
+rows=600 expected=600 empty_answers=80
+generations: 600 puzzles logged, mean 286.7 generated tokens/puzzle (tie-breaker)
+VALID
+OBJECTIVE: 0.2868
+  seen: 0.3950
+      arith              12/25 = 0.480
+      blood              12/25 = 0.480
+      calendar           8/25 = 0.320
+      coding             6/25 = 0.240
+      direction          12/25 = 0.480
+      scheduling         5/25 = 0.200
+      seating            10/25 = 0.400
+      series             14/25 = 0.560
+  harder: 0.2150
+      arith              15/25 = 0.600
+      blood              4/25 = 0.160
+      calendar           4/25 = 0.160
+      coding             0/25 = 0.000
+      direction          12/25 = 0.480
+      scheduling         2/25 = 0.080
+      seating            3/25 = 0.120
+      series             3/25 = 0.120
+  unseen: 0.2800
+      boats              6/25 = 0.240
+      committee          9/25 = 0.360
+      cryptarithm        1/25 = 0.040
+      culprit            2/25 = 0.080
+      digit_count        12/25 = 0.480
+      grid_paths         14/25 = 0.560
+      swaps              6/25 = 0.240
+      switches           6/25 = 0.240
+

@@ -109,7 +109,7 @@ def main():
     ap.add_argument("--micro-bs", type=int, default=8)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--max-steps", type=int, default=-1, help="stop early (speed test)")
-    ap.add_argument("--save-steps", type=int, default=250)
+    ap.add_argument("--save-steps", type=int, default=400)
     ap.add_argument("--grad-accum", type=int, default=2)
     ap.add_argument("--bf16", action="store_true", help="use bf16 instead of fp16 (only on GPUs that support it)")
     args = ap.parse_args()
@@ -200,7 +200,7 @@ def main():
         output_dir=os.path.join(args.out, "ckpt"), per_device_train_batch_size=args.micro_bs,
         gradient_accumulation_steps=args.grad_accum, learning_rate=args.lr, num_train_epochs=args.epochs,
         lr_scheduler_type="cosine", logging_steps=25, save_strategy="steps",
-        save_steps=args.save_steps, save_total_limit=3, max_steps=args.max_steps, seed=args.seed, **warmup,
+        save_steps=args.save_steps, max_steps=args.max_steps, seed=args.seed, **warmup,
         fp16=not args.bf16, bf16=args.bf16, report_to=[], remove_unused_columns=False, dataloader_num_workers=0)
     t0 = time.time()
     trainer = SFTTrainer(model=model, args=targs, train_dataset=ListDS(enc), data_collator=collate)
