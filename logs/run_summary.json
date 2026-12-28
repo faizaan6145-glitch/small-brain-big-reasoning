@@ -1,0 +1,28 @@
+{
+ "gpus": [
+  "NVIDIA GeForce RTX 5050 Laptop GPU"
+ ],
+ "wall_seconds": 3356,
+ "gpu_hours": 0.932,
+ "global_steps": 4773,
+ "weight_sha256": {
+  "adapter/adapter_model.safetensors": "ea2b78bdab1b41b5884fb43f9264eeff5f8dac24e2ae4332930aafeadb3860bc"
+ },
+ "train_loss": 0.0273423263126018,
+ "sessions": [
+  {
+   "start_utc": "2026-12-28 14:55:20",
+   "end_utc": "2026-12-28 19:18:41",
+   "steps": "0-4184",
+   "end": "CUDA driver error, restarted automatically"
+  },
+  {
+   "start_utc": "2026-12-28 19:19:01",
+   "end_utc": "2026-12-28 20:15:42",
+   "steps": "4000-4773 (resumed from checkpoint-4000)",
+   "end": "finished"
+  }
+ ],
+ "gpu_hours_all_sessions": 5.33,
+ "note": "wall_seconds, gpu_hours and train_loss written by the script cover only the second session"
+}
