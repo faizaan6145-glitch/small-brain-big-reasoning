@@ -1,0 +1,28 @@
+OBJECTIVE: 0.2966
+  seen: 0.2700
+      arith              13/25 = 0.520
+      blood              3/25 = 0.120
+      calendar           11/25 = 0.440
+      coding             5/25 = 0.200
+      direction          5/25 = 0.200
+      scheduling         2/25 = 0.080
+      seating            5/25 = 0.200
+      series             10/25 = 0.400
+  harder: 0.2300
+      arith              20/25 = 0.800
+      blood              2/25 = 0.080
+      calendar           6/25 = 0.240
+      coding             0/25 = 0.000
+      direction          6/25 = 0.240
+      scheduling         0/25 = 0.000
+      seating            0/25 = 0.000
+      series             12/25 = 0.480
+  unseen: 0.3850
+      boats              22/25 = 0.880
+      committee          0/25 = 0.000
+      cryptarithm        2/25 = 0.080
+      culprit            11/25 = 0.440
+      digit_count        11/25 = 0.440
+      grid_paths         11/25 = 0.440
+      swaps              19/25 = 0.760
+      switches           1/25 = 0.040

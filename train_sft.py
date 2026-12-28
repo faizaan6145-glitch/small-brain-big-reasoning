@@ -21,6 +21,7 @@ import time
 os.environ.setdefault("CUDA_VISIBLE_DEVICES", "0")
 
 import torch
+import torch.utils.checkpoint
 import transformers
 from peft import LoraConfig, get_peft_model
 from transformers import AutoModelForCausalLM, AutoTokenizer, Trainer, TrainingArguments
@@ -186,8 +187,12 @@ def main():
                 hidden = base.model(input_ids=inputs["input_ids"], attention_mask=inputs["attention_mask"], use_cache=False)[0]
                 target = inputs["labels"][:, 1:]
                 keep = target != -100
-                logits = base.lm_head(hidden[:, :-1][keep])
-            loss = torch.nn.functional.cross_entropy(logits.float(), target[keep], reduction="sum")
+                h, y = hidden[:, :-1][keep], target[keep]
+
+                def part(a, b):  # 256 answer tokens at a time; scores are recomputed in the backward pass
+                    return torch.nn.functional.cross_entropy(base.lm_head(a).float(), b, reduction="sum")
+                loss = sum(torch.utils.checkpoint.checkpoint(part, a, b, use_reentrant=False)
+                           for a, b in zip(h.split(256), y.split(256)))
             loss = loss / (num_items_in_batch if num_items_in_batch is not None else keep.sum())
             return (loss, None) if return_outputs else loss
 

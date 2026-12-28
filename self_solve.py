@@ -9,13 +9,12 @@ import json
 import random
 import time
 
-from evaluate import extract_answer, normalize_answer
+from evaluate import normalize_answer
 
 if __name__ == "__main__":
+    from solve import extract_answer, prompt  # first: it sets the vLLM environment switches
     from transformers import AutoTokenizer
     from vllm import LLM, SamplingParams
-
-    from solve import prompt
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", required=True)
     ap.add_argument("--train", required=True, nargs="+")
@@ -33,7 +32,7 @@ if __name__ == "__main__":
         rows += r[: a.n or None]
     random.Random(2).shuffle(rows)
     tok = AutoTokenizer.from_pretrained(a.model)
-    llm = LLM(a.model, max_model_len=2048, gpu_memory_utilization=a.gpu_mem, seed=0)
+    llm = LLM(a.model, max_model_len=2048, max_num_seqs=128, gpu_memory_utilization=a.gpu_mem, seed=0)
     kept = done = 0
     with open(a.out, "w", encoding="utf-8", newline="\n") as f:
         for b in range(0, len(rows), 500):

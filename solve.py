@@ -21,6 +21,8 @@
 import csv, glob, hashlib, json, os, platform, re, struct, time
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
+os.environ.setdefault("VLLM_USE_FLASHINFER_SAMPLER", "0")  # the built-in sampler needs no CUDA compiler (nvcc)
+os.environ.setdefault("VLLM_NO_USAGE_STATS", "1")
 import torch
 import transformers
 from transformers import AutoModelForCausalLM, AutoTokenizer, StoppingCriteria, StoppingCriteriaList
@@ -45,7 +47,7 @@ NESTED_RE = re.compile(r"[*_`#\s]*(?:final\s+)?ANSWER[*_`]*\s*[:：]\s*(.+)", re
 
 def extract_answer(text):
     m = ANSWER_RE.findall(text or "")
-    ans = m[-1].strip().splitlines()[0].strip() if m else ""
+    ans = (m[-1].strip().splitlines() or [""])[0].strip() if m else ""  # "or": the text may be only blanks
     n = NESTED_RE.match(ans)
     while n:  # "Final Answer:\nANSWER: X" -> X
         ans = n.group(1).strip()
@@ -207,14 +209,17 @@ def load_vllm():
     """Returns the vLLM engine, or None to use the transformers loop."""
     if ADAPTER or os.environ.get("SOLVE_BACKEND") == "transformers":
         return None
-    try:
-        from vllm import LLM
-        old_gpu = torch.cuda.get_device_capability(0)[0] < 8  # e.g. T4: no bfloat16
-        return LLM(BASE_MODEL, dtype="float16" if old_gpu else "auto", max_model_len=2560, seed=0,
-                   gpu_memory_utilization=float(os.environ.get("SOLVE_GPU_MEM", 0.85)))
-    except Exception as e:
-        print(f"vLLM not used ({type(e).__name__}: {e}); falling back to transformers")
-        return None
+    for eager in (False, True):  # the second try skips compilation, which needs a C compiler
+        try:
+            from vllm import LLM
+            old_gpu = torch.cuda.get_device_capability(0)[0] < 8  # e.g. T4: no bfloat16
+            return LLM(BASE_MODEL, dtype="float16" if old_gpu else "auto", max_model_len=2560, max_num_seqs=128, seed=0,
+                       enforce_eager=eager,
+                       gpu_memory_utilization=float(os.environ.get("SOLVE_GPU_MEM", 0.85)))
+        except Exception as e:
+            print(f"vLLM failed (no-compile mode: {eager}): {type(e).__name__}: {e}", flush=True)
+    print("falling back to transformers")
+    return None
 
 
 def solve_vllm(llm, rows, output_path, t0, info):

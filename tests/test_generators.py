@@ -174,3 +174,13 @@ def test_training_never_contains_heldout():
     train, test = rd("gen_train.jsonl"), rd("local_test.jsonl")
     assert not {r["family"] for r in train} & set(heldout.FAMILIES)
     assert not {r["question"] for r in train + rd("train.jsonl")} & {r["question"] for r in test}
+
+
+def test_solve_reads_odd_outputs():
+    import pytest
+    pytest.importorskip("torch")
+    from solve import extract_answer as ex, vote
+    assert ex("ANSWER: \x1c") == "" and ex("") == "" and ex("no line") == ""
+    assert ex("ANSWER: 3\nANSWER: **7**") == "**7**"
+    assert vote(["ANSWER: 5", "ANSWER: 6", "ANSWER: 6."]) == "6"
+    assert vote(["ANSWER: 5", "ANSWER: 6"]) == "5" and vote(["", ""]) == ""
