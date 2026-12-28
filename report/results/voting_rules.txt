@@ -1,0 +1,17 @@
+rule                                       total   seen  harder unseen  tokens  to base
+untrained, 1 answer                        0.377  0.375  0.250  0.515     459  100%
+untrained, 5 votes                         0.452  0.440  0.330  0.585    2246  100%
+trained, 1 answer                          0.585  0.755  0.600  0.475     261  0%
+trained, 5 votes                           0.668  0.810  0.615  0.615    1287  0%
+two minds, agree 0.41, base weight 0.5     0.703  0.840  0.640  0.660    2204  28%
+two minds, agree 0.41, base weight 1.0     0.700  0.840  0.630  0.660    2204  28%
+two minds, agree 0.41, base weight 2.0     0.695  0.830  0.630  0.655    2204  28%
+two minds, agree 0.61, base weight 0.5     0.714  0.835  0.645  0.685    2746  47%
+two minds, agree 0.61, base weight 1.0     0.709  0.835  0.635  0.680    2746  47%
+two minds, agree 0.61, base weight 2.0     0.695  0.820  0.630  0.660    2746  47%
+two minds, agree 0.81, base weight 0.5     0.714  0.835  0.645  0.685    2955  57%
+two minds, agree 0.81, base weight 1.0     0.705  0.830  0.635  0.675    2955  57%
+two minds, agree 0.81, base weight 2.0     0.686  0.810  0.630  0.645    2955  57%
+two minds, agree 1.01, base weight 0.5     0.714  0.835  0.645  0.685    3534  100%
+two minds, agree 1.01, base weight 1.0     0.705  0.830  0.635  0.675    3534  100%
+two minds, agree 1.01, base weight 2.0     0.617  0.665  0.545  0.640    3534  100%

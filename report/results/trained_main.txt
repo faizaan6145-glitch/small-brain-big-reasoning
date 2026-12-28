@@ -1,0 +1,33 @@
+rows=600 expected=600 empty_answers=0
+generations: 600 puzzles logged, mean 3533.6 generated tokens/puzzle (tie-breaker)
+VALID
+OBJECTIVE: 0.7051
+  seen: 0.8300
+      arith              22/25 = 0.880
+      blood              25/25 = 1.000
+      calendar           18/25 = 0.720
+      coding             14/25 = 0.560
+      direction          25/25 = 1.000
+      scheduling         20/25 = 0.800
+      seating            21/25 = 0.840
+      series             21/25 = 0.840
+  harder: 0.6350
+      arith              25/25 = 1.000
+      blood              25/25 = 1.000
+      calendar           8/25 = 0.320
+      coding             1/25 = 0.040
+      direction          25/25 = 1.000
+      scheduling         12/25 = 0.480
+      seating            11/25 = 0.440
+      series             20/25 = 0.800
+  unseen: 0.6750
+      boats              24/25 = 0.960
+      committee          23/25 = 0.920
+      cryptarithm        17/25 = 0.680
+      culprit            20/25 = 0.800
+      digit_count        19/25 = 0.760
+      grid_paths         17/25 = 0.680
+      swaps              12/25 = 0.480
+      switches           3/25 = 0.120
+
+[exited with code 0]
