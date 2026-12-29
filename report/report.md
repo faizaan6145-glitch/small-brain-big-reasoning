@@ -4,7 +4,7 @@
 
 ## 1. Summary
 
-We fine-tuned Qwen3-1.7B with a LoRA adapter: 1,738,007,552 parameters at inference, below the 2.0B limit. On our own 600-puzzle test it scores **0.714** on the official objective. The untrained model scores 0.377 with one answer and 0.452 with five votes.
+We fine-tuned Qwen3-1.7B with a LoRA adapter: 1,738,007,552 parameters at inference, below the 2.0B limit. On our own 600-puzzle test it scores **0.691** on the official objective. The untrained model scores 0.377 with one answer and 0.452 with five votes.
 
 The main finding is that fine-tuning helps on familiar puzzles but can hurt on new types. In an early pilot, unseen types fell from 0.515 to 0.280. We handle this with varied training data and with a second, untrained mode at inference.
 
@@ -44,13 +44,14 @@ Our test has 200 puzzles from seen types, 200 harder ones, and 200 from 8 types 
 | Trained, 1 answer | 0.585 | 0.755 | 0.600 | 0.475 |
 | Trained, 5 votes | 0.668 | 0.810 | 0.615 | 0.615 |
 | Two minds, all 10 votes, equal weight | 0.705 | 0.830 | 0.635 | 0.675 |
-| **Two minds, final settings** | **0.714** | **0.835** | **0.645** | **0.685** |
+| Two minds, best of the voting rules we compared | 0.714 | 0.835 | 0.645 | 0.685 |
+| **Two minds, final settings, new full run** | **0.691** | **0.810** | **0.640** | **0.650** |
 
 - **Training** gives the largest gain: 0.377 to 0.585 with one answer.
 - **Voting** adds 0.083 to the trained model.
-- **The untrained mode** adds another 0.046, mostly on unseen types (0.615 to 0.685).
+- **The untrained mode** adds another 0.023 in the new full run, mostly on unseen types (0.615 to 0.650).
 
-The final voting settings were chosen on these same 600 puzzles, so 0.714 is slightly optimistic. Differences of one or two points may be chance.
+We compared voting rules on one set of saved votes, and the best reached 0.714. Those same settings scored 0.691 in a new run with new votes, so we report 0.691. Differences of one or two points may be chance.
 
 ## 4. Error analysis
 
@@ -79,7 +80,7 @@ The next step would be worked solutions that show the search and split sums into
 | Kaggle T4, training check | 60 steps without errors, 5.1 seconds per step |
 | Kaggle T4, full training | About 6.8 hours, estimated from those 60 steps |
 | Kaggle T4, trained model | 86 puzzles, 1 answer each: 0.555, against 0.539 on our GPU |
-| Inference, 2,000 puzzles offline | TIMED_RUN_RESULT |
+| Inference, 2,000 puzzles offline | 55 minutes on our GPU, all answered, `validate.py` prints VALID |
 
 Two different GPUs do not give identical weights, so scores should be compared, not hashes. The repository contains the data, generators, seeds, logs and SHA-256 hashes.
 

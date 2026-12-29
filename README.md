@@ -17,9 +17,9 @@ Our own test has 600 puzzles: 200 seen types, 200 harder, and 200 from 8 types w
 | Untrained, 5 votes | 0.452 | 0.440 | 0.330 | 0.585 |
 | Trained, 1 answer | 0.585 | 0.755 | 0.600 | 0.475 |
 | Trained, 5 votes | 0.668 | 0.810 | 0.615 | 0.615 |
-| **Two minds (settings in `solve.py`)** | **0.714** | 0.835 | 0.645 | 0.685 |
+| **Two minds (settings in `solve.py`), full run** | **0.691** | 0.810 | 0.640 | 0.650 |
 
-We chose the voting settings on these same 600 puzzles, so 0.714 is slightly optimistic. It was computed from saved votes with `compare_votes.py`. All results are in `report/results/`, and the raw outputs are in `report/generations/`.
+We chose the voting settings with `compare_votes.py` on saved votes of these 600 puzzles, where they reached 0.714. A new full run with new votes gave 0.691, so that is the number we report. All results are in `report/results/`, and the raw outputs are in `report/generations/`.
 
 ## Files
 
@@ -60,6 +60,16 @@ python validate.py out/predictions.csv data/dev_unlabeled.jsonl out/generations.
 
 `self_solutions.jsonl` was sampled from an earlier, smaller set (`build_data.py --per-new 450 --per-harder 600`), and wrong-step solutions were filtered out afterwards with the same check that `self_solve.py` now applies. Use the committed file to repeat our training exactly.
 
+## Weights
+
+The complete weights folder (`base/` and `adapter/`) is at a fixed version on Hugging Face: <https://huggingface.co/Faiboi/small-brain-big-reasoning/tree/7e446e219f1c7e682c7d40954d23b474eedadcd7>
+
+```bash
+hf download Faiboi/small-brain-big-reasoning --revision 7e446e219f1c7e682c7d40954d23b474eedadcd7 --local-dir weights
+```
+
+SHA-256 hashes: `report/submission/weight_sha256.txt`. Total: 1,738,007,552 parameters.
+
 ## Kaggle run
 
 `kaggle_run.ipynb` checks both the trained model and the training on a free Kaggle GPU.
@@ -92,7 +102,9 @@ python validate.py out/predictions.csv data/local_test_inputs.jsonl out/generati
 python evaluate.py out/predictions.csv data/local_test.jsonl --details
 ```
 
-Our dry run used an RTX 5050 Laptop GPU (8 GB) with all 10 votes for every puzzle (`SOLVE_AGREE=1.01`, base weight 1.0): `VALID`, 600 of 600 answered, score 0.705, 30 minutes. The current settings use fewer votes. A timed offline run on 2,000 puzzles is still to be done.
+Our dry run used an RTX 5050 Laptop GPU (8 GB) with all 10 votes for every puzzle (`SOLVE_AGREE=1.01`, base weight 1.0): `VALID`, 600 of 600 answered, score 0.705, 30 minutes. The current settings use fewer votes.
+
+With the final settings and the network off, 2,000 puzzles took **55 minutes** on the same GPU: `VALID`, all answered (`report/results/timed_2000_offline.txt`). `solve.py` starts no new work after 95 minutes, so it stays under the 120-minute limit.
 
 ## Data, models and tools
 

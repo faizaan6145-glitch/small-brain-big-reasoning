@@ -1,0 +1,9 @@
+Timed run, 29 Dec 2026, RTX 5050 Laptop GPU (8 GB), network off, final settings of solve.py
+
+2,000 puzzles: 1,000 dev, our 600 local test, 400 of our generated training puzzles
+VALID, 2,000 of 2,000 answered, 3,326 s = 55 minutes, mean 2,031 generated tokens per puzzle
+686 puzzles (34%) went to the untrained mode
+
+The 600 local test puzzles inside this run:
+OBJECTIVE 0.6911 (seen 0.810, harder 0.640, unseen 0.650)
+The same settings gave 0.714 on the saved votes on which they were chosen. This run uses new votes, so 0.691 is the fairer number.
