@@ -7,7 +7,19 @@ Our entry for Innov-AI-tion 2027 (Epoch, IIT Hyderabad): Qwen3-1.7B with a LoRA 
 1. **Variety in training.** All 50,000 given puzzles, plus 21,235 puzzles from our own generators (24 new types and harder versions of the 8 given families), plus 5,128 solutions the untrained model wrote itself and got right.
 2. **Two minds at inference.** Fine-tuning makes the model better on familiar puzzles and worse on unfamiliar ones. So we keep the adapter separate and use the same weights in two modes. The trained mode answers each puzzle several times. If its answers disagree, the untrained mode answers too and all votes count together. Only the model's own answers decide this. No code looks at the puzzle.
 
-Scores and ablations are in `report/`.
+## Results
+
+Our own test has 600 puzzles: 200 seen types, 200 harder, and 200 from 8 types we never train on. The score is the official `evaluate.py` objective.
+
+| Setup | Score | Seen | Harder | Unseen |
+|---|---|---|---|---|
+| Untrained, 1 answer | 0.377 | 0.375 | 0.250 | 0.515 |
+| Untrained, 5 votes | 0.452 | 0.440 | 0.330 | 0.585 |
+| Trained, 1 answer | 0.585 | 0.755 | 0.600 | 0.475 |
+| Trained, 5 votes | 0.668 | 0.810 | 0.615 | 0.615 |
+| **Two minds (settings in `solve.py`)** | **0.714** | 0.835 | 0.645 | 0.685 |
+
+We chose the voting settings on these same 600 puzzles, so 0.714 is slightly optimistic. It was computed from saved votes with `compare_votes.py`. All results are in `report/results/`, and the raw outputs are in `report/generations/`.
 
 ## Files
 
@@ -24,7 +36,7 @@ Scores and ablations are in `report/`.
 
 ## Reproduce
 
-Python 3.14 on Linux with an NVIDIA GPU, a C compiler and the Python headers (`apt install gcc g++ python3-dev`; vLLM needs them).
+Our training on one RTX 5050 Laptop GPU took 5.33 GPU hours (`logs/`). You need Python 3.14 on Linux with an NVIDIA GPU, a C compiler and the Python headers (`apt install gcc g++ python3-dev`; vLLM needs them).
 
 ```bash
 pip install -r requirements.txt
@@ -48,7 +60,39 @@ python validate.py out/predictions.csv data/dev_unlabeled.jsonl out/generations.
 
 `self_solutions.jsonl` was sampled from an earlier, smaller set (`build_data.py --per-new 450 --per-harder 600`), and wrong-step solutions were filtered out afterwards with the same check that `self_solve.py` now applies. Use the committed file to repeat our training exactly.
 
-On Kaggle, open `kaggle_run.ipynb`, attach this repository as a zip (it includes the adapter), turn the internet on (for the public base model), choose a T4 GPU and click **Run All**. Training runs in fp16 because a T4 has no native bf16. The full training takes about 6.8 hours on one T4 (estimated from 60 steps). Two different GPUs do not give bit-identical weights, so compare scores, not hashes.
+## Kaggle run
+
+`kaggle_run.ipynb` checks both the trained model and the training on a free Kaggle GPU.
+
+1. Download this repository as a zip and upload it as a **private** Kaggle dataset. It already includes the adapter (`trained_adapter/`).
+2. Import `kaggle_run.ipynb` as a new notebook and attach the dataset with **Add Input**.
+3. Choose Accelerator **GPU T4 x2** and turn Internet **On**. The notebook downloads the public base model at a fixed version. It uses one of the two GPUs.
+4. Click **Run All**. For the full training, first set `QUICK_CHECK = False`.
+
+What we got on 29 December 2026 on a Tesla T4 (`report/results/kaggle_check.txt`):
+
+| Part | Result |
+|---|---|
+| 1. Trained model, 86 puzzles, 1 answer each | `VALID`, score 0.555, 373 seconds |
+| The same 86 puzzles on our own GPU, 1 answer each | Score 0.539 |
+| 2. Training, first 60 steps | No errors, loss fell from 0.95 to 0.50, 5.1 seconds per step |
+| Continue training from a checkpoint | Works |
+| Full training, 4,773 steps | About 6.8 hours, estimated from the 60 steps |
+
+Part 1 uses plain transformers with one answer per puzzle, so its score is lower than the voting result above. Training runs in fp16 because a T4 has no native bf16. Two different GPUs do not give bit-identical weights, so compare scores, not hashes.
+
+## Dry run
+
+This runs the full inference with voting on our 600 test puzzles, using the trained adapter in this repository:
+
+```bash
+mkdir -p weights && cp -r models/Qwen3-1.7B weights/base && cp -r trained_adapter weights/adapter
+python solve.py --input data/local_test_inputs.jsonl --output-dir out/ --weights-dir weights/
+python validate.py out/predictions.csv data/local_test_inputs.jsonl out/generations.jsonl
+python evaluate.py out/predictions.csv data/local_test.jsonl --details
+```
+
+Our dry run used an RTX 5050 Laptop GPU (8 GB) with all 10 votes for every puzzle (`SOLVE_AGREE=1.01`, base weight 1.0): `VALID`, 600 of 600 answered, score 0.705, 30 minutes. The current settings use fewer votes. A timed offline run on 2,000 puzzles is still to be done.
 
 ## Data, models and tools
 

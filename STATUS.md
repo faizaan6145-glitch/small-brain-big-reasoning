@@ -1,4 +1,4 @@
-# Status, 29 Dec 2026, 2:20 am
+# Status, 29 Dec 2026, afternoon
 
 Deadline: 29 Dec, 11:59 pm. Own target: 9 pm. Keep this repo and the weights private until the deadline.
 
@@ -17,12 +17,13 @@ Deadline: 29 Dec, 11:59 pm. Own target: 9 pm. Keep this repo and the weights pri
 
 The voting rules were compared on the same 600 puzzles, so the best score is slightly optimistic. Differences of one or two points may be luck.
 
+- Voting rule set in `solve.py`: agree 0.61, base weight 0.5. All 12 tests passed after the change.
+- Kaggle check passed: the model and the training both run on a T4 (`report/results/kaggle_check.txt`).
+
 ## To do
-1. Set the voting rule in `solve.py` (suggested: agree 0.61, base weight 0.5; the current defaults are 0.8 and 1.0).
-2. Timed, offline run on 2,000 puzzles; it must stay under 95 minutes. Not measured yet.
-3. Rerun all tests.
-4. Run `kaggle_run.ipynb` on Kaggle. Not tested yet.
-5. Upload the weights to a private Hugging Face repo; share the repo and weights with the organisers.
-6. Report (4 pages at most), video (3 minutes at most), form.
+1. Timed, offline run on 2,000 puzzles; it must stay under 95 minutes. Not measured yet.
+2. Optional extra training on coding and calendar. Keep it only if it scores higher.
+3. Upload the weights to a private Hugging Face repo; share the repo and weights with the organisers.
+4. Report (4 pages at most), video (3 minutes at most), form.
 
 Weakest types: harder coding (1/25), switches (3/25), harder calendar (8/25).
