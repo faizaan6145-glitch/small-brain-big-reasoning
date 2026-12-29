@@ -48,7 +48,7 @@ python validate.py out/predictions.csv data/dev_unlabeled.jsonl out/generations.
 
 `self_solutions.jsonl` was sampled from an earlier, smaller set (`build_data.py --per-new 450 --per-harder 600`), and wrong-step solutions were filtered out afterwards with the same check that `self_solve.py` now applies. Use the committed file to repeat our training exactly.
 
-On Kaggle, open `kaggle_run.ipynb`, attach this repository as a zip (it includes the adapter), turn the internet on (for the public base model), choose a T4 GPU and click **Run All**. Training runs in fp16 because a T4 has no native bf16. Two different GPUs do not give bit-identical weights, so compare scores, not hashes.
+On Kaggle, open `kaggle_run.ipynb`, attach this repository as a zip (it includes the adapter), turn the internet on (for the public base model), choose a T4 GPU and click **Run All**. Training runs in fp16 because a T4 has no native bf16. The full training takes about 6.8 hours on one T4 (estimated from 60 steps). Two different GPUs do not give bit-identical weights, so compare scores, not hashes.
 
 ## Data, models and tools
 

@@ -1,0 +1,11 @@
+Kaggle check, 29 Dec 2026, Tesla T4 (one GPU used), kaggle_run.ipynb with QUICK_CHECK = True
+
+Part 1: trained model, transformers backend, one greedy answer per puzzle, 86 puzzles of the local test
+  VALID, 81/86 answered, mean 267 generated tokens, 373 s
+  OBJECTIVE 0.5553 (seen 0.7500, harder 0.5833, unseen 0.4271)
+  Same 86 puzzles on our RTX 5050, first trained answer (vLLM): 0.5386 (0.7500, 0.5833, 0.3958)
+
+Part 2: training, 60 steps from step 0
+  309 s, 5.1 s per step, loss 0.95 (steps 1-25) -> 0.50 (steps 26-50)
+  Estimated full training: 6.8 hours (4773 steps)
+  Resuming from a checkpoint also worked.
