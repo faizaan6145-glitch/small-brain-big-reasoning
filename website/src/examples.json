@@ -1,0 +1,82 @@
+[
+ {
+  "type": "blood",
+  "group": "seen",
+  "question": "In a family, the following is known. Pranav is Divya's brother. Ananya is Divya's mother. Assume every marriage is between a man and a woman, nobody has married more than once, there are no step- or half-relations, and there are no family links other than those implied by the statements. How is Pranav related to Ananya? Complete the sentence \"Pranav is Ananya's ____.\" Choose one word from: father, mother, son, daughter, brother, sister, grandfather, grandmother, grandson, granddaughter, uncle, aunt, nephew, niece, husband, wife, cousin, father-in-law, mother-in-law, son-in-law, daughter-in-law, brother-in-law, sister-in-law. Answer with just the word.",
+  "model_output": "Chain of links: Pranav - Divya - Ananya.\nPranav is Divya's brother and Divya is Ananya's child, so Pranav is Ananya's son.\nTherefore Pranav is Ananya's son.\nANSWER: son",
+  "model_answer": "son",
+  "correct_answer": "son",
+  "is_correct": true,
+  "five_votes": [
+   "son",
+   "son",
+   "son",
+   "son",
+   "son"
+  ]
+ },
+ {
+  "type": "direction",
+  "group": "seen",
+  "question": "Aditi starts from home and walks 6 km towards the North. Then Aditi turns left and walks 4 km. Then Aditi turns left and walks 6 km. In which direction is Aditi's final position from home? Answer with just the direction (e.g. North, South-West).",
+  "model_output": "Place home at (0, 0) with North as +y and East as +x.\nWalk 6 km North: position (0, 6).\nTurn left, now facing West; walk 4 km: position (-4, 6).\nTurn left, now facing South; walk 6 km: position (-4, 0).\nFinal position (-4, 0) relative to home (0, 0) points West.\nANSWER: West",
+  "model_answer": "West",
+  "correct_answer": "West",
+  "is_correct": true,
+  "five_votes": [
+   "West",
+   "West",
+   "West",
+   "West",
+   "West"
+  ]
+ },
+ {
+  "type": "seating",
+  "group": "seen",
+  "question": "At a college fest, five students, Tarun, Diya, Nikhil, Zoya and Shreya, sit in a straight line facing south, one per seat. Left and right are from the point of view of the people seated, so the left end of the row is the end on their left.\n\n1. Diya is seated immediately to Tarun's right.\n2. Zoya occupies the seat at the left end of the row.\n3. Nikhil sits third from the right end.\n\nWho sits immediately to the left of Tarun? Answer with just the name.",
+  "model_output": "Number the seats 1 to 5 from the left end (left as seen by the people seated); 'immediately to the left' means one seat number lower.\nClue 2 puts Zoya in seat 1.\nClue 3 puts Nikhil in seat 3.\nTarun could only use the free seats 2, 4 and 5; seats 2 and 5 would break clue 1. So Tarun is in seat 4.\nClue 1: since Tarun is in seat 4, Diya must be in seat 5.\nOnly seat 2 is still free, so Shreya sits there.\nArrangement from left to right: Zoya, Shreya, Nikhil, Tarun, Diya.\nTarun is in seat 4; moving 1 seat to the left gives seat 3, which is Nikhil.\nANSWER: Nikhil",
+  "model_answer": "Nikhil",
+  "correct_answer": "Nikhil",
+  "is_correct": true,
+  "five_votes": [
+   "Nikhil",
+   "Diya",
+   "Nikhil",
+   "Diya",
+   "Zoya"
+  ]
+ },
+ {
+  "type": "boats",
+  "group": "unseen",
+  "question": "A boat moves at 18 km/h in still water and the stream flows at 4 km/h. How many hours does it take to go 308 km downstream and come back? Answer with just the number, rounded to 2 decimal places if needed.",
+  "model_output": "Downstream speed = 18 + 4 = 22 km/h. Distance = 308 km.\nTime = 308 / 22 = 14 hours.\nReturn: 18 - 4 = 14 km/h. Distance = 308 km.\nTime = 308 / 14 = 22 hours.\nTotal = 14 + 22 = 36 hours.\nANSWER: 36",
+  "model_answer": "36",
+  "correct_answer": "36",
+  "is_correct": true,
+  "five_votes": [
+   "36",
+   "36",
+   "36",
+   "36",
+   "36"
+  ]
+ },
+ {
+  "type": "coding",
+  "group": "harder",
+  "question": "One fixed letter rule turns JUNGLE into HQJSXO and CANDLE into HQGSDH. The alphabet wraps around (A follows Z). What does HAMMER become? Answer with just the term, no spaces.",
+  "model_output": "Compare JUNGLE with HQJSXO. First swap the letters in each pair (1-2, 3-4, 5-6): UJGNEL.\nThen the letters move alternately by -1 and +2: U-1=H, J+2=J, G-1=F, N+2=P, E-1=D, L+2=N. This matches.\nCheck CANDLE: A-1=H, C+2=E, D-1=C, N+2=P, E-1=D, L+2=N, giving HQGSDH. This matches.\nHAMMER: swap the letters in each pair (1-2, 3-4, 5-6): AHMREr.\nShift: A-1=Z, H+2=J, M-1=L, R+2=T, E-1=D, r+2=T, giving ZJLTDT.\nANSWER: ZJLTDT",
+  "model_answer": "ZJLTDT",
+  "correct_answer": "UJPRDM",
+  "is_correct": false,
+  "five_votes": [
+   "ZJLTDT",
+   "YMKWCII",
+   "FDCPKU",
+   "ZLLQQI",
+   "QGLOZJ"
+  ]
+ }
+]

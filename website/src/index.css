@@ -1,0 +1,868 @@
+:root {
+  --ink: #2c2768;
+  --muted: #5a5591;
+  --accent: #5b3fe0;
+  --error: #b01e5e;
+  --card: #ffffffc7;
+  --glow: linear-gradient(140deg, #b45cf0, #6a4ff5 55%, #4f7dff);
+
+  color-scheme: light;
+  font-family: 'Urbanist Variable', 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--ink);
+  background: #e6e3ff;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body,
+h1,
+h2,
+p,
+dl,
+dd {
+  margin: 0;
+}
+
+#root {
+  display: grid;
+  min-height: 100dvh;
+  padding: 24px;
+  align-content: center;
+  justify-items: center;
+  gap: 24px;
+}
+
+/* Glossy shapes behind the panel. They do not move: the model needs the graphics chip. */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  background:
+    radial-gradient(60vmax 50vmax at 100% 45%, #f4fffd, transparent),
+    radial-gradient(50vmax 40vmax at 0 55%, #f9d3fb, transparent),
+    linear-gradient(120deg, #cfe0ff, #e4dcff 50%, #cdd2ff);
+}
+
+.backdrop span {
+  position: absolute;
+}
+
+.blob {
+  top: -16vmin;
+  left: -9vmin;
+  width: 72vmin;
+  height: 62vmin;
+  border-radius: 38% 62% 55% 45% / 45% 48% 52% 55%;
+  background: linear-gradient(150deg, #aebcff 8%, #bfe0ff 42%, #f3d5ff 78%, #fff);
+  box-shadow:
+    inset -10px -14px 34px #ffffffe6,
+    0 20px 60px #9a92f52e;
+}
+
+.sphere {
+  border-radius: 50%;
+}
+
+.sphere-pink {
+  top: 4vmin;
+  right: 1vmin;
+  width: 46vmin;
+  height: 46vmin;
+  background: radial-gradient(circle at 68% 22%, #ffd9fb, #f9b4fa 42%, #f6a5f6 62%, #ffe6fd 96%);
+  box-shadow: 0 26px 60px #f19cf03d;
+}
+
+.sphere-rose {
+  top: 46vmin;
+  left: -20vmin;
+  width: 56vmin;
+  height: 56vmin;
+  background: radial-gradient(circle, #f596f3, #f9b9f7 45%, transparent 70%);
+}
+
+.sphere-blue {
+  bottom: -20vmin;
+  left: -4vmin;
+  width: 60vmin;
+  height: 60vmin;
+  background:
+    radial-gradient(circle at 72% 24%, #fbd2fb, transparent 46%),
+    radial-gradient(circle at 24% 62%, #99a4ff, #bcc8ff 48%, #dfe6ff 90%);
+  box-shadow:
+    inset 0 0 26px 4px #ffffffd9,
+    0 -10px 50px #9a92f533;
+}
+
+.sphere-sky {
+  right: -8vmin;
+  bottom: -10vmin;
+  width: 40vmin;
+  height: 40vmin;
+  background: radial-gradient(circle at 34% 28%, #d5efff, #a9c6ff 55%, #c5b6ff 95%);
+  box-shadow:
+    inset 0 0 20px 3px #ffffffcc,
+    -14px -14px 70px 26px #f7a5f570;
+}
+
+.ring {
+  top: 50%;
+  left: 50%;
+  width: 118vmin;
+  height: 118vmin;
+  border: 5px solid #ffffffb3;
+  border-radius: 50%;
+  box-shadow:
+    0 0 18px #fffc,
+    inset 0 0 18px #fffc;
+  transform: translate(-50%, -50%);
+}
+
+.sparkle {
+  top: 30vmin;
+  left: calc(50% - 60vmin);
+  width: 12vmin;
+  height: 12vmin;
+  background:
+    radial-gradient(closest-side, #fff, transparent 22%),
+    radial-gradient(50% 2.5% at center, #fff, transparent),
+    radial-gradient(2.5% 50% at center, #fff, transparent);
+}
+
+.sparkle:last-child {
+  top: auto;
+  right: calc(50% - 56vmin);
+  bottom: 18vmin;
+  left: auto;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  width: min(980px, 100%);
+  min-height: min(672px, calc(100dvh - 48px));
+  padding: 22px 32px 30px;
+  border: 6px solid #a9b1ff;
+  border-color: #a5bcff #b9b0ff #c9b2ff #aeb6ff;
+  border-radius: 48px;
+  background: linear-gradient(165deg, #f0e2ff, #fbeefe 32%, #ece9ff 62%, #c3e4fb);
+  box-shadow:
+    inset 0 0 0 2px #ffffffb3,
+    0 34px 80px -20px #6d5fd66b;
+  animation: arrive 700ms cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+
+@keyframes arrive {
+  from {
+    transform: translateY(28px) scale(0.98);
+    opacity: 0;
+  }
+}
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  column-gap: 16px;
+  margin-bottom: 10px;
+}
+
+header p {
+  color: var(--muted);
+}
+
+header p:last-child {
+  width: 100%;
+}
+
+h1 {
+  color: var(--accent);
+  font-size: 1.45rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+h2 {
+  color: var(--muted);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.output {
+  display: grid;
+  flex: 1;
+  align-content: center;
+  justify-items: center;
+  gap: 22px;
+}
+
+.says {
+  width: 100%;
+}
+
+.headline {
+  display: grid;
+  min-height: 2.5em;
+  justify-items: center;
+  align-content: center;
+  font-size: clamp(1.75rem, 4.6vw, 2.5rem);
+  font-weight: 400;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.headline p:last-child {
+  color: #0000;
+  font-weight: 600;
+  background: linear-gradient(90deg, #3a2a8f, #4a3fd0 60%, #2b62d9);
+  background-clip: text;
+}
+
+/* With an answer: steps on the left, orb and answer on the right. */
+.output[data-view='result'] {
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  gap: 10px 20px;
+}
+
+.output[data-view='result'] .steps {
+  grid-row: 1 / 3;
+}
+
+.output[data-view='result'] .buddy {
+  --size: 96px;
+}
+
+/* Room for the answer is kept while the steps appear, so nothing jumps. */
+.output[data-view='result'] .says {
+  min-height: 250px;
+}
+
+.output[data-view='error'] {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+}
+
+.output[data-view='error'] .buddy {
+  --size: 132px;
+}
+
+.output[data-view='ask'] .buddy {
+  order: 1;
+}
+
+.steps,
+.result,
+.error {
+  width: 100%;
+  border-radius: 28px;
+  background: var(--card);
+  overflow-wrap: anywhere;
+}
+
+.steps {
+  display: flex;
+  flex-direction: column;
+  min-height: 336px;
+  padding: 18px 8px 18px 26px;
+}
+
+/* Takes the height of the column beside it. Lines fade out under the heading instead of being cut. */
+.steps-list {
+  flex: 1;
+  contain: size;
+  padding: 12px 18px 0 0;
+  overflow-y: auto;
+  mask-image: linear-gradient(transparent, #000 16px);
+}
+
+.steps-list p {
+  padding: 5px 0;
+  line-height: 1.4;
+  animation: line-in 320ms ease-out both;
+}
+
+@keyframes line-in {
+  from {
+    transform: translateY(8px);
+    opacity: 0;
+  }
+}
+
+.result,
+.error {
+  padding: 18px 26px;
+}
+
+.result {
+  animation: answer-in 420ms cubic-bezier(0.3, 1.4, 0.5, 1) both;
+}
+
+@keyframes answer-in {
+  from {
+    transform: scale(0.92);
+    opacity: 0;
+  }
+}
+
+.result-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.tag {
+  padding: 2px 12px;
+  border-radius: 99px;
+  background: #e4deff;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.error {
+  border: 2px solid var(--error);
+}
+
+.error strong {
+  color: var(--error);
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+
+.answer {
+  color: var(--accent);
+  font-size: clamp(2.2rem, 6vw, 3.3rem);
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+}
+
+.answer-none {
+  font-size: 1.6rem;
+}
+
+.check {
+  color: #14693f;
+  font-weight: 700;
+}
+
+.check-wrong {
+  color: var(--error);
+}
+
+.result dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 32px;
+  margin-top: 8px;
+}
+
+.result dt {
+  color: var(--muted);
+}
+
+.result dd {
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+
+.minds {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.mind {
+  padding: 14px 18px 16px;
+  border-radius: 24px;
+  background: #ffffff80;
+}
+
+.mind h3 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.mind p {
+  color: var(--muted);
+}
+
+.mind ol {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mind li {
+  display: grid;
+  min-height: 52px;
+  padding: 6px 1px;
+  place-items: center;
+  border: 2px solid #d5ceff;
+  border-radius: 14px;
+  background: #fff;
+  font-size: 0.83rem;
+  font-weight: 600;
+  line-height: 1.15;
+  text-align: center;
+  overflow-wrap: anywhere;
+  animation: answer-in 360ms cubic-bezier(0.3, 1.4, 0.5, 1) both;
+}
+
+.mind li:nth-child(2) {
+  animation-delay: 70ms;
+}
+
+.mind li:nth-child(3) {
+  animation-delay: 140ms;
+}
+
+.mind li:nth-child(4) {
+  animation-delay: 210ms;
+}
+
+.mind li:nth-child(5) {
+  animation-delay: 280ms;
+}
+
+.mind li[data-win] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+
+.scores {
+  min-height: 0;
+  padding-block: 28px 32px;
+}
+
+.scores h2 {
+  color: var(--ink);
+  font-size: clamp(1.5rem, 4vw, 2rem);
+  line-height: 1.2;
+}
+
+.scores p {
+  margin: 4px 0 16px;
+  color: var(--muted);
+}
+
+.scores {
+  --glow-bar: linear-gradient(90deg, #4f6dff, #5b3fe0 45%, #a24be8);
+  --names: 118px;
+  --setups: 100px;
+  --value: 74px;
+}
+
+.scores table {
+  width: 100%;
+  border-spacing: 0;
+  table-layout: fixed;
+}
+
+.scores .names {
+  width: var(--names);
+}
+
+.scores .setups {
+  width: var(--setups);
+}
+
+.scores tbody th {
+  font-size: 1.1rem;
+  font-weight: 700;
+  text-align: left;
+}
+
+.scores td {
+  height: 42px;
+  padding: 0;
+}
+
+.scores .setup {
+  color: var(--muted);
+}
+
+/* A gap between the minds, so each pair reads as one group. */
+.scores tbody + tbody tr:first-child > * {
+  padding-top: 16px;
+}
+
+.score {
+  white-space: nowrap;
+}
+
+/* The white track is a perfect score, so the missing part is visible too. */
+.track {
+  display: inline-block;
+  width: calc(100% - var(--value));
+  height: 26px;
+  overflow: hidden;
+  border-radius: 0 8px 8px 0;
+  background: #ffffffd9;
+  vertical-align: middle;
+}
+
+.bar {
+  display: block;
+  height: 100%;
+  border-radius: 0 6px 6px 0;
+  background: var(--bar);
+}
+
+.score strong {
+  display: inline-block;
+  width: var(--value);
+  font-size: 1.3rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  vertical-align: middle;
+}
+
+[data-best] .track {
+  height: 40px;
+}
+
+[data-best] th,
+[data-best] .score strong {
+  color: var(--accent);
+}
+
+[data-best] .score strong {
+  font-size: 1.8rem;
+}
+
+.axis {
+  display: flex;
+  justify-content: space-between;
+  margin: 6px var(--value) 0 calc(var(--names) + var(--setups));
+  color: var(--muted);
+  font-size: 0.89rem;
+}
+
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.examples {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.examples button,
+.examples select {
+  width: 100%;
+  min-height: 52px;
+  padding: 8px 16px;
+  border: 2px solid #ffffffb3;
+  border-radius: 18px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 150ms,
+    border-color 150ms,
+    box-shadow 150ms,
+    transform 150ms;
+}
+
+.examples h2 {
+  grid-column: 1 / -1;
+}
+
+.examples small {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 0.89rem;
+  font-weight: 500;
+}
+
+.examples button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+}
+
+.examples svg {
+  flex: none;
+  color: var(--accent);
+}
+
+.more {
+  position: relative;
+}
+
+.more svg {
+  position: absolute;
+  top: 16px;
+  left: 18px;
+  pointer-events: none;
+}
+
+.examples select {
+  padding-inline: 48px 30px;
+  appearance: none;
+  text-overflow: ellipsis;
+}
+
+/* Arrow for the list, in place of the browser's own. */
+.more::after {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  width: 8px;
+  height: 8px;
+  border: solid var(--accent);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+  pointer-events: none;
+  content: '';
+}
+
+.examples :is(button, select):hover:not(:disabled) {
+  border-color: #a895ff;
+  background: #fff;
+  box-shadow: 0 8px 18px -10px #6d5fd699;
+  transform: translateY(-2px);
+}
+
+.examples button:active:not(:disabled) {
+  box-shadow: none;
+  transform: scale(0.98);
+}
+
+.examples :is(button, select):disabled {
+  background: #ffffff73;
+  color: var(--muted);
+  opacity: 1;
+  cursor: not-allowed;
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Fits the pasted PromptBar to this page: one pill, text on the left, round button on the right. */
+.prompt-bar__field {
+  flex-direction: row;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 8px;
+  border: 2px solid #fff;
+  box-shadow: 0 12px 30px -12px #6d5fd64d;
+}
+
+.prompt-bar__field:has(.prompt-bar__input:focus-visible) {
+  outline: 3px solid var(--accent);
+}
+
+.prompt-bar__light {
+  display: none;
+}
+
+.prompt-bar__input {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  margin: 11px 0;
+  padding: 0 0 0 18px;
+  font-size: 18px;
+}
+
+.prompt-bar__input:focus-visible {
+  outline: none;
+}
+
+.prompt-bar__input::placeholder {
+  color: var(--muted);
+}
+
+.prompt-bar__pick {
+  height: 48px;
+  padding: 0 12px;
+  border-radius: 24px;
+  color: var(--accent);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.prompt-bar__pick:disabled {
+  display: none;
+}
+
+.prompt-bar__send {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+}
+
+button.prompt-bar__send[data-armed] {
+  background: var(--glow);
+  color: #fff;
+  box-shadow: 0 0 0 2px #fff, 0 6px 16px #7a5cf580;
+}
+
+@media (hover: hover) {
+  .prompt-bar__pick:hover:not(:disabled) {
+    background: #ece7ff;
+  }
+
+  button.prompt-bar__send[data-armed]:hover:not([data-pressed]) {
+    filter: brightness(1.1);
+    transform: scale(1.06);
+  }
+}
+
+.prompt-bar__pick:focus-visible,
+.prompt-bar__send:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Narrower than a laptop: one mind per row, so the votes keep room for a whole word. */
+@media (max-width: 900px) {
+  .minds {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .examples small {
+    display: none;
+  }
+}
+
+/* On a phone the panel is the whole screen, like an app. */
+@media (max-width: 600px) {
+  #root {
+    display: block;
+    padding: 0;
+  }
+
+  .panel {
+    min-height: 100dvh;
+    padding: 18px 16px 20px;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .output {
+    margin-top: 12px;
+  }
+
+  /* Once there is text it gets the full width, with the buttons below it. */
+  .prompt-bar__field:has(.prompt-bar__input:not(:placeholder-shown)) {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+  }
+
+  .prompt-bar__field:has(.prompt-bar__input:not(:placeholder-shown)) .prompt-bar__input {
+    flex: none;
+    margin-bottom: 4px;
+    padding-right: 14px;
+  }
+
+  .examples {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .examples button,
+  .examples select {
+    padding-inline: 12px;
+    font-size: 16px;
+  }
+
+  .examples button {
+    gap: 8px;
+  }
+
+  .more svg {
+    left: 14px;
+  }
+
+  .examples select {
+    padding-inline: 40px 24px;
+  }
+
+  .more::after {
+    right: 14px;
+  }
+
+  .output[data-view='result'],
+  .output[data-view='error'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .mind ol {
+    grid-template-columns: repeat(auto-fit, minmax(78px, 1fr));
+  }
+
+  .output[data-view='result'] .steps {
+    grid-row: auto;
+    height: 260px;
+  }
+
+  .scores {
+    --names: 84px;
+    --setups: 74px;
+    --value: 60px;
+    min-height: 0;
+  }
+
+  .scores tbody th,
+  .scores .setup {
+    font-size: 16px;
+  }
+
+  [data-best] .score strong {
+    font-size: 1.45rem;
+  }
+
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel,
+  .result,
+  .steps-list p,
+  .mind li {
+    animation: none;
+  }
+
+  .examples button {
+    transition: none;
+  }
+
+  .examples :is(button, select):is(:hover, :active):not(:disabled),
+  button.prompt-bar__send[data-armed]:hover:not([data-pressed]) {
+    transform: none;
+  }
+}

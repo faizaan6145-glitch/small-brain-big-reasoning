@@ -95,6 +95,7 @@ Hard letter codes are the weakest point. Our training solutions name the right r
 | `build_data.py`, `build_rg.py`, `self_solve.py` | Build the training data |
 | `strip_vision.py`, `merge_adapter.py` | Only for experiments: text-only Qwen3.5-2B, and merged adapters |
 | `tests/` | Recompute generated answers a second way |
+| `website/` | Demo page for the video. Not part of the solution. Run `python -m http.server 5500` in `website/dist` and open `http://localhost:5500` |
 | `kaggle_run.ipynb` | Runs the trained model and repeats the training on Kaggle |
 | `evaluate.py`, `validate.py`, `quickstart.ipynb`, `data/train.jsonl`, `data/dev*.jsonl` | From the organisers' starter kit |
 
