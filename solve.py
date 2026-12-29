@@ -38,8 +38,8 @@ BATCH = 48                                       # halved automatically on CUDA 
 TIME_LIMIT_S = 95 * 60                           # stop starting new batches after this (limit 120 min); files are still written
 TRAINED_VOTES = int(os.environ.get("SOLVE_TRAINED_VOTES", 5))  # answers per puzzle in trained mode: 1 greedy + sampled
 BASE_VOTES = int(os.environ.get("SOLVE_BASE_VOTES", 5))        # answers in untrained mode, only for wavering puzzles
-AGREE = float(os.environ.get("SOLVE_AGREE", 0.8))  # share of trained answers that must match to skip the untrained mode
-BASE_WEIGHT = float(os.environ.get("SOLVE_BASE_WEIGHT", 1.0))  # weight of one untrained vote against one trained vote
+AGREE = float(os.environ.get("SOLVE_AGREE", 0.61))  # share of trained answers that must match to skip the untrained mode
+BASE_WEIGHT = float(os.environ.get("SOLVE_BASE_WEIGHT", 0.5))  # weight of one untrained vote against one trained vote
 CHUNK = 250                                      # puzzles per vLLM call; the clock is checked between calls
 TEMPERATURE, TOP_P = 0.7, 0.95
 REPLICAS = None                                  # None = one model copy per visible GPU
